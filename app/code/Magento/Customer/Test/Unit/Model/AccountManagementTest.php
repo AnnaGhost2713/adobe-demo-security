@@ -46,7 +46,6 @@ use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\DataObjectFactory;
 use Magento\Framework\Encryption\EncryptorInterface;
 use Magento\Framework\Event\ManagerInterface;
-use Magento\Framework\Exception\AlreadyExistsException;
 use Magento\Framework\Exception\InputException;
 use Magento\Framework\Exception\InvalidEmailOrPasswordException;
 use Magento\Framework\Exception\LocalizedException;
@@ -543,79 +542,28 @@ class AccountManagementTest extends TestCase
      */
     public function testCreateAccountWithPasswordHashWithCustomerWithoutStoreId(): void
     {
-        $this->expectException(InputMismatchException::class);
+        $this->expectException(InputException::class);
 
         $websiteId = 1;
-        $defaultStoreId = 1;
         $customerId = 1;
         $customerEmail = 'email@email.com';
         $hash = '4nj54lkj5jfi03j49f8bgujfgsd';
 
-        $store = $this->createMock(Store::class);
-        $store->expects($this->once())
-            ->method('getId')
-            ->willReturn($defaultStoreId);
-        $website = $this->createMock(Website::class);
-        $website->expects($this->atLeastOnce())
-            ->method('getStoreIds')
-            ->willReturn([1, 2, 3]);
-        $website->expects($this->atMost(2))
-            ->method('getDefaultStore')
-            ->willReturn($store);
         $customer = $this->createMock(Customer::class);
-        $customer->expects($this->atLeastOnce())
-            ->method('getId')
-            ->willReturn($customerId);
+        $customer->method('getId')->willReturn($customerId);
         $customer->expects($this->once())
             ->method('getEmail')
             ->willReturn($customerEmail);
-        $customer->expects($this->atLeastOnce())
-            ->method('getWebsiteId')
-            ->willReturn($websiteId);
-        $customer->method('getStoreId')
-            ->willReturnCallback(fn () => $this->customerStoreId);
-        $customer->expects($this->once())
-            ->method('setStoreId')
-            ->with($defaultStoreId)
-            ->willReturnCallback(function ($storeId) use ($customer) {
-                $this->customerStoreId = $storeId;
-                return $customer;
-            });
-
-        $address = $this->createMock(AddressInterface::class);
-        $address->expects($this->atLeastOnce())->method('getCountryId')->willReturn('US');
-        $customer->expects($this->once())->method('getAddresses')->willReturn([$address]);
-        $customer->expects($this->once())->method('setAddresses')->with(null);
-        $addressModel = $this->createMock(Address::class);
-        $this->addressFactory->expects($this->once())->method('create')->willReturn($addressModel);
-        $addressModel->expects($this->once())->method('updateData')->with($address)->willReturnSelf();
-        $validator = $this->createMock(\Magento\Framework\Validator::class);
-        $this->validatorFactory->expects($this->once())
-            ->method('createValidator')
-            ->with('customer_address', 'save')
-            ->willReturn($validator);
-        $validator->expects($this->once())->method('isValid')->with($addressModel)->willReturn(true);
-
+        $customer->method('getWebsiteId')->willReturn($websiteId);
+        $customer->method('getStoreId')->willReturn(0);
         $this->customerRepository
             ->expects($this->once())
             ->method('get')
             ->with($customerEmail)
             ->willReturn($customer);
-        $this->share->method('isWebsiteScope')
-            ->willReturn(true);
-        $this->storeManager
-            ->expects($this->atLeastOnce())
-            ->method('getWebsite')
-            ->with($websiteId)
-            ->willReturn($website);
-        $exception = new AlreadyExistsException(
-            new Phrase('Exception message')
-        );
         $this->customerRepository
-            ->expects($this->once())
-            ->method('save')
-            ->with($customer, $hash)
-            ->willThrowException($exception);
+            ->expects($this->never())
+            ->method('save');
 
         $this->accountManagement->createAccountWithPasswordHash($customer, $hash);
     }

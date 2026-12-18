@@ -151,7 +151,7 @@ class AccountManagementApi extends AccountManagement
     private function validateCustomerRequest(CustomerInterface $customer): void
     {
         $groupId = $customer->getGroupId();
-        if (isset($groupId) &&
+        if ((isset($groupId) || $customer->getId()) &&
             !$this->authorization->isAllowed(self::ADMIN_RESOURCE)
         ) {
             $params = ['resources' => self::ADMIN_RESOURCE];

@@ -890,10 +890,12 @@ class AccountManagement implements AccountManagementInterface
             $customer = $this->customerRepository->get($customer->getEmail());
             $websiteId = $customer->getWebsiteId();
 
-            if ($this->isCustomerInStore($websiteId, $customer->getStoreId())) {
+            $existingStoreId = $customer->getStoreId();
+            if (empty($existingStoreId) || $this->isCustomerInStore($websiteId, $existingStoreId)) {
                 throw new InputException(__('This customer already exists in this store.'));
             }
-            // Existing password hash will be used from secured customer data registry when saving customer
+            // Never replace the existing customer's password; the stored hash is kept by the repository.
+            $hash = null;
         }
 
         // Make sure we have a storeId to associate this customer with.
