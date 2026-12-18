@@ -890,7 +890,8 @@ class AccountManagement implements AccountManagementInterface
             $customer = $this->customerRepository->get($customer->getEmail());
             $websiteId = $customer->getWebsiteId();
 
-            if ($this->isCustomerInStore($websiteId, $customer->getStoreId())) {
+            $existingStoreId = $customer->getStoreId();
+            if (empty($existingStoreId) || $this->isCustomerInStore($websiteId, $existingStoreId)) {
                 throw new InputException(__('This customer already exists in this store.'));
             }
             // Never replace the existing customer's password; the stored hash is kept by the repository.
@@ -1166,10 +1167,6 @@ class AccountManagement implements AccountManagementInterface
      */
     public function isCustomerInStore($customerWebsiteId, $storeId)
     {
-        if (empty($storeId)) {
-            return true;
-        }
-
         $ids = [];
         if ((bool)$this->configShare->isWebsiteScope()) {
             $ids = $this->storeManager->getWebsite($customerWebsiteId)->getStoreIds();

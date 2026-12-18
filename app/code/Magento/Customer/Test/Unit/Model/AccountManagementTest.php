@@ -571,18 +571,6 @@ class AccountManagementTest extends TestCase
     /**
      * @return void
      */
-    public function testIsCustomerInStoreWithEmptyStoreId(): void
-    {
-        $this->storeManager->expects($this->never())->method('getWebsite');
-        $this->storeManager->expects($this->never())->method('getStores');
-
-        $this->assertTrue($this->accountManagement->isCustomerInStore(1, 0));
-        $this->assertTrue($this->accountManagement->isCustomerInStore(1, null));
-    }
-
-    /**
-     * @return void
-     */
     public function testCreateAccountWithPasswordHashWithLocalizedException(): void
     {
         $this->expectException(LocalizedException::class);
