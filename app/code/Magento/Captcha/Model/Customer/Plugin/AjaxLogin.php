@@ -69,14 +69,11 @@ class AjaxLogin
      * @param \Magento\Customer\Controller\Ajax\Login $subject
      * @param \Closure $proceed
      * @return $this
-     * @SuppressWarnings(PHPMD.NPathComplexity)
-     * @SuppressWarnings(PHPMD.CyclomaticComplexity)
      */
     public function aroundExecute(
         \Magento\Customer\Controller\Ajax\Login $subject,
         \Closure $proceed
     ) {
-        $captchaFormIdField = 'captcha_form_id';
         $captchaInputName = 'captcha_string';
 
         /** @var \Magento\Framework\App\RequestInterface $request */
@@ -89,28 +86,15 @@ class AjaxLogin
         }
         $username = $loginParams['username'] ?? null;
         $captchaString = $loginParams[$captchaInputName] ?? null;
-        $loginFormId = $loginParams[$captchaFormIdField] ?? null;
-
-        if ($loginFormId === null) {
-            return $proceed();
-        }
-
-        if (!in_array($loginFormId, $this->formIds) && $this->helper->getCaptcha($loginFormId)->isRequired($username)) {
-            return $this->returnJsonError(__('Provided form does not exist'));
-        }
 
         foreach ($this->formIds as $formId) {
-            if ($formId === $loginFormId) {
-                $captchaModel = $this->helper->getCaptcha($formId);
-                if ($captchaModel->isRequired($username)) {
-                    if (!$captchaModel->isCorrect($captchaString)) {
-                        $this->sessionManager->setUsername($username);
-                        $captchaModel->logAttempt($username);
-                        return $this->returnJsonError(__('Incorrect CAPTCHA'));
-                    }
-                }
+            $captchaModel = $this->helper->getCaptcha($formId);
+            if ($captchaModel->isRequired($username) && !$captchaModel->isCorrect($captchaString)) {
+                $this->sessionManager->setUsername($username);
                 $captchaModel->logAttempt($username);
+                return $this->returnJsonError(__('Incorrect CAPTCHA'));
             }
+            $captchaModel->logAttempt($username);
         }
         return $proceed();
     }
