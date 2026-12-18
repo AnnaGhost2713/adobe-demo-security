@@ -193,22 +193,67 @@ class AjaxLoginTest extends TestCase
         $this->serializerMock->expects($this->once())->method('unserialize')
             ->willReturn($requestContent);
 
-        $expectEarlyReturn = !array_key_exists('captcha_form_id', $requestContent)
-            || $requestContent['captcha_form_id'] === null;
-        $this->captchaMock
-            ->expects($expectEarlyReturn ? $this->never() : $this->once())
-            ->method('isRequired')->with($username)
+        $this->captchaMock->expects($this->once())->method('isRequired')->with($username)
             ->willReturn(false);
-        $expectLogAttempt = $requestContent['captcha_form_id'] ?? false;
-        $this->captchaMock
-            ->expects($expectLogAttempt ? $this->once() : $this->never())
-            ->method('logAttempt')->with($username);
+        $this->captchaMock->expects($this->once())->method('logAttempt')->with($username);
         $this->captchaMock->expects($this->never())->method('isCorrect');
 
         $closure = function () {
             return 'result';
         };
         $this->assertEquals('result', $this->model->aroundExecute($this->loginControllerMock, $closure));
+    }
+
+    /**
+     * CAPTCHA must be enforced regardless of the client-supplied captcha_form_id.
+     *
+     * @param array $requestContent
+     */
+    #[DataProvider('clientSuppliedFormIdDataProvider')]
+    public function testAroundExecuteIgnoresClientSuppliedFormId(array $requestContent)
+    {
+        $username = $requestContent['username'];
+        $captchaString = $requestContent['captcha_string'];
+
+        $this->requestMock->expects($this->once())->method('getContent')
+            ->willReturn(json_encode($requestContent));
+        $this->serializerMock->expects($this->once())->method('unserialize')
+            ->willReturn($requestContent);
+        $this->captchaHelperMock->expects($this->once())->method('getCaptcha')
+            ->with('user_login')->willReturn($this->captchaMock);
+        $this->captchaMock->expects($this->once())->method('isRequired')->with($username)
+            ->willReturn(true);
+        $this->captchaMock->expects($this->once())->method('isCorrect')->with($captchaString)
+            ->willReturn(false);
+        $this->captchaMock->expects($this->once())->method('logAttempt')->with($username);
+        $this->sessionManagerMock->expects($this->once())->method('setUsername')->with($username);
+        $this->jsonFactoryMock->expects($this->once())->method('create')
+            ->willReturn($this->resultJsonMock);
+        $this->resultJsonMock->expects($this->once())->method('setData')
+            ->with(['errors' => true, 'message' => __('Incorrect CAPTCHA')])->willReturnSelf();
+
+        $closure = function () {
+            $this->fail('Login must not proceed when CAPTCHA is incorrect.');
+        };
+        $this->assertEquals($this->resultJsonMock, $this->model->aroundExecute($this->loginControllerMock, $closure));
+    }
+
+    /**
+     * @return array
+     */
+    public static function clientSuppliedFormIdDataProvider(): array
+    {
+        return [
+            'missing form id' => [
+                ['username' => 'name', 'password' => 'secret', 'captcha_string' => null],
+            ],
+            'null form id' => [
+                ['username' => 'name', 'password' => 'secret', 'captcha_string' => null, 'captcha_form_id' => null],
+            ],
+            'unknown form id' => [
+                ['username' => 'name', 'password' => 'secret', 'captcha_string' => 'x', 'captcha_form_id' => 'foo'],
+            ],
+        ];
     }
 
     /**
