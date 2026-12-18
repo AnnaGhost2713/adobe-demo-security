@@ -485,6 +485,33 @@ class AccountManagementApiTest extends TestCase
     }
 
     /**
+     * Verify that an unauthorized request can't target an existing customer by id
+     *
+     * @return void
+     * @throws LocalizedException
+     */
+    public function testCreateAccountWithIdRequiresAuthorization(): void
+    {
+        $this->expectException(AuthorizationException::class);
+        $this->authorizationMock
+            ->expects($this->once())
+            ->method('isAllowed')
+            ->with('Magento_Customer::manage')
+            ->willReturn(false);
+
+        $customer = $this->createPartialMock(
+            \Magento\Customer\Model\Data\Customer::class,
+            ['getGroupId', 'getId', 'getEmail']
+        );
+        $customer->method('getGroupId')->willReturn(null);
+        $customer->method('getId')->willReturn(1);
+        $customer->method('getEmail')->willReturn('email@email.com');
+        $this->customerRepository->expects($this->never())->method('save');
+
+        $this->accountManagement->createAccount($customer, 'Password1!');
+    }
+
+    /**
      * @return array
      */
     public static function customerDataProvider(): array
